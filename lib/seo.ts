@@ -10,7 +10,8 @@ const abs = (path: string) => new URL(path, config.siteUrl).toString();
  * falsa y además es engañoso para el cliente).
  */
 export function productSchema(p: Product, reviews: Review[], stockByColor?: Record<string, number>) {
-  const summary = ratingSummary(reviews);
+  // Las reseñas de demostración nunca se publican como datos estructurados.
+  const summary = ratingSummary(reviews.filter((r) => !r.demo));
   const inStock = stockByColor ? Object.values(stockByColor).some((n) => n > 0) : p.colors.some((c) => c.stock > 0);
   return {
     "@context": "https://schema.org",

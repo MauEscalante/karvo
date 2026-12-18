@@ -12,30 +12,72 @@ import { quantityTotal, transferPrice } from "@/lib/pricing";
 import type { Product } from "@/lib/types";
 import { ProductImg, btn } from "@/components/ui/primitives";
 import { ColorSwatches } from "./ColorSwatches";
+import { colorStock, PackSelector } from "./PackSelector";
 import { useProductColor } from "./ProductContext";
 import { QuantitySelector } from "./QuantitySelector";
 
+/** Cuántos pares de cada color hay en el pack, en el orden en que aparecen. */
+function countByColor(pairs: string[]): [string, number][] {
+  const m = new Map<string, number>();
+  for (const c of pairs) m.set(c, (m.get(c) ?? 0) + 1);
+  return [...m.entries()];
+}
+
 /**
- * Caja de compra: color, cantidad con tramos, aviso de stock (solo real, ≤ umbral),
- * "Agregar a la bolsa" y barra fija inferior en mobile.
+ * Caja de compra: aviso de stock (solo real, ≤ umbral), "Agregar a la bolsa" y barra fija inferior en mobile.
+ * - Modelos de tapones: packs (1 / 2 / 4 pares) con un color por par.
+ * - Accesorios y packs armados: color + cantidad.
  * `stock` viene en vivo del servidor (getLiveStock); sin él, el botón espera.
  */
 export function BuyBox({ product, stock }: { product: Product; stock?: Record<string, number> }) {
   const { color, setColor } = useProductColor();
+  const hasTiers = product.kind === "model";
   const [qty, setQty] = useState(1);
+  const [pairs, setPairs] = useState<string[]>(() => [color]);
   const [status, setStatus] = useState<"idle" | "adding" | "done">("idle");
   const [showSticky, setShowSticky] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const add = useCart((s) => s.add);
   const open = useCart((s) => s.open);
-  const inBag = useCart((s) => s.hydrated && s.lines.some((l) => l.productId === product.id && l.colorName === color));
+  const inBag = useCart((s) => s.hydrated && s.lines.some((l) => l.productId === product.id && (hasTiers || l.colorName === color)));
 
   const pending = stock === undefined;
-  const available = stock?.[color] ?? 0;
-  const out = !pending && available <= 0;
-  const low = !pending && available > 0 && available <= config.lowStockThreshold;
-  const hasTiers = product.kind === "model";
+  const liveStock = (name: string) => stock?.[name] ?? 0;
+  const available = liveStock(color);
   const current = product.colors.find((c) => c.name === color) ?? product.colors[0];
+
+  // Modelos: stock por cada color elegido en el pack.
+  const pairCounts = countByColor(pairs);
+  const over = pending ? undefined : pairCounts.find(([c, n]) => n > liveStock(c));
+  const packError = over ? `Solo ${liveStock(over[0]) === 1 ? "queda 1 par" : `quedan ${liveStock(over[0])} pares`} en ${over[0]}. Elegí otro color para el resto.` : null;
+  const lowColors = pending ? [] : pairCounts.map(([c]) => c).filter((c) => liveStock(c) > 0 && liveStock(c) <= config.lowStockThreshold);
+
+  const out = !pending && (hasTiers ? product.colors.every((c) => liveStock(c.name) <= 0) : available <= 0);
+  const low = !pending && !hasTiers && available > 0 && available <= config.lowStockThreshold;
+  const blocked = pending || out || (hasTiers && !!packError);
+  const units = hasTiers ? pairs.length : qty;
+
+  /** Cambia el tamaño del pack: conserva los colores elegidos y completa con uno que tenga stock. */
+  function onSizeChange(size: number) {
+    setPairs((prev) => {
+      if (size <= prev.length) return prev.slice(0, size);
+      const next = [...prev];
+      while (next.length < size) {
+        const used = (name: string) => next.filter((c) => c === name).length;
+        const last = next[next.length - 1];
+        const lastColor = product.colors.find((c) => c.name === last);
+        const fill =
+          lastColor && colorStock(lastColor, stock) > used(last) ? last : (product.colors.find((c) => colorStock(c, stock) > used(c.name))?.name ?? last);
+        next.push(fill);
+      }
+      return next;
+    });
+  }
+
+  function onPairColorChange(index: number, name: string) {
+    setPairs((prev) => prev.map((c, i) => (i === index ? name : c)));
+    setColor(name); // la galería muestra el último color elegido
+  }
 
   // Barra fija: aparece cuando el botón principal sale de la pantalla.
   useEffect(() => {
@@ -47,10 +89,15 @@ export function BuyBox({ product, stock }: { product: Product; stock?: Record<st
   }, []);
 
   function onAdd() {
-    if (pending || out || status === "adding") return;
+    if (blocked || status === "adding") return;
     setStatus("adding");
     setTimeout(() => {
-      add(product.id, color, Math.min(qty, available));
+      if (hasTiers) {
+        // Una línea por color; la bolsa se abre una sola vez, con la última.
+        pairCounts.forEach(([c, n], i) => add(product.id, c, n, { open: i === pairCounts.length - 1 }));
+      } else {
+        add(product.id, color, Math.min(qty, available));
+      }
       setStatus("done");
       setTimeout(() => setStatus("idle"), 1500);
     }, 300);
@@ -68,31 +115,41 @@ export function BuyBox({ product, stock }: { product: Product; stock?: Record<st
     ) : pending ? (
       "Consultando stock…"
     ) : out ? (
-      "Sin stock en este color"
+      hasTiers ? "Sin stock" : "Sin stock en este color"
     ) : (
       "Agregar a la bolsa"
     );
 
   return (
     <div className="space-y-5">
-      {product.colors.length > 1 && (
-        <ColorSwatches
-          colors={product.colors}
-          value={color}
-          onChange={(c) => {
-            setColor(c);
-            setQty(1);
-          }}
-          stock={stock}
-          size="lg"
-          showName
-        />
-      )}
-
-      {out ? (
-        <NotifyMe productName={product.name} color={color} />
+      {hasTiers ? (
+        out ? (
+          <NotifyMe productName={product.name} color={color} />
+        ) : (
+          <PackSelector product={product} pairs={pairs} stock={stock} error={packError} onSizeChange={onSizeChange} onPairColorChange={onPairColorChange} />
+        )
       ) : (
-        <QuantitySelector price={product.price} qty={qty} onChange={setQty} hasTiers={hasTiers} max={Math.max(1, Math.min(20, available || 20))} />
+        <>
+          {product.colors.length > 1 && (
+            <ColorSwatches
+              colors={product.colors}
+              value={color}
+              onChange={(c) => {
+                setColor(c);
+                setQty(1);
+              }}
+              stock={stock}
+              size="lg"
+              showName
+            />
+          )}
+
+          {out ? (
+            <NotifyMe productName={product.name} color={color} />
+          ) : (
+            <QuantitySelector price={product.price} qty={qty} onChange={setQty} max={Math.max(1, Math.min(20, available || 20))} />
+          )}
+        </>
       )}
 
       {low && (
@@ -100,9 +157,14 @@ export function BuyBox({ product, stock }: { product: Product; stock?: Record<st
           Quedan {available} {available === 1 ? "unidad" : "unidades"} en {color}.
         </p>
       )}
+      {hasTiers && !packError && lowColors.length > 0 && (
+        <p className="text-sm font-semibold text-sale" role="status">
+          {lowColors.map((c) => `Quedan ${liveStock(c)} ${liveStock(c) === 1 ? "par" : "pares"} en ${c}.`).join(" ")}
+        </p>
+      )}
 
       <div>
-        <button ref={buttonRef} type="button" onClick={onAdd} disabled={pending || out} className={`${btn.primary} w-full ${status === "done" ? "bg-ship hover:bg-ship" : ""}`}>
+        <button ref={buttonRef} type="button" onClick={onAdd} disabled={blocked} className={`${btn.primary} w-full ${status === "done" ? "bg-ship hover:bg-ship" : ""}`}>
           {label}
         </button>
         {inBag && (
@@ -132,11 +194,11 @@ export function BuyBox({ product, stock }: { product: Product; stock?: Record<st
               <div className="min-w-0 flex-1 leading-tight">
                 <p className="truncate text-sm font-semibold">{product.name}</p>
                 <p className="text-sm">
-                  <strong className="text-accent-ink">{ars(transferPrice(hasTiers ? quantityTotal(product.price, qty).total : product.price * qty))}</strong>{" "}
+                  <strong className="text-accent-ink">{ars(transferPrice(hasTiers ? quantityTotal(product.price, units).total : product.price * units))}</strong>{" "}
                   <span className="text-xs text-muted">con transferencia</span>
                 </p>
               </div>
-              <button type="button" onClick={onAdd} disabled={pending || out} className={`${btn.primary} min-h-12 shrink-0 px-4 text-[19px]`}>
+              <button type="button" onClick={onAdd} disabled={blocked} className={`${btn.primary} min-h-12 shrink-0 px-4 text-[19px]`}>
                 {status === "done" ? "¡Listo!" : out ? "Sin stock" : "Agregar"}
               </button>
             </div>

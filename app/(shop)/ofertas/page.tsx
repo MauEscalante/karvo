@@ -11,7 +11,9 @@ import { SectionTitle } from "@/components/ui/primitives";
 
 export const metadata: Metadata = {
   title: "Packs y ofertas",
-  description: `Packs de tapones Karvo y descuentos por cantidad: llevá 2 con 10% OFF, 3 con 15% y 4 o más con 20%. ${config.transferDiscountPct}% OFF extra con transferencia.`,
+  description: `Packs de tapones Karvo y descuentos por cantidad: ${config.quantityDiscounts
+    .map((t, i, all) => `llevá ${t.minItems}${i === all.length - 1 ? " o más" : ""} con ${t.pct}% OFF`)
+    .join(", ")}. ${config.transferDiscountPct}% OFF extra con transferencia.`,
   alternates: { canonical: "/ofertas" },
 };
 

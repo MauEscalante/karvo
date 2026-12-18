@@ -130,7 +130,7 @@ export function Footer() {
           </div>
           <div>
             <p className="mb-2 text-xs font-bold tracking-widest text-white/70 uppercase">Medios de envío</p>
-            <PaymentLogos items={["Correo Argentino", "Andreani", "Retiro en sucursal"]} />
+            <PaymentLogos items={["Correo Argentino", "Andreani", "Retiro en sucursal"]} label="Medios de envío" />
           </div>
         </div>
       </div>

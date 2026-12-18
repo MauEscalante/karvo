@@ -151,16 +151,58 @@ export function freeShippingProgress(amount: number, cfg: PricingConfig = defaul
 
 // ───────────────────────────────── Regalos ─────────────────────────────────
 
-/** Regalos que corresponden a este carrito (por producto o por monto), sin duplicados. */
+/** Regalos que corresponden a este carrito (por producto, por monto o por cantidad de pares), sin duplicados. */
 export function applicableGifts(lines: PricingLine[], total: number, cfg: PricingConfig = defaultConfig): GiftRule[] {
-  const slugs = new Set(lines.filter((l) => l.qty > 0).map((l) => l.product.slug));
+  const valid = lines.filter((l) => l.qty > 0);
+  const slugs = new Set(valid.map((l) => l.product.slug));
+  const items = eligibleItemsCount(valid);
   const out = new Map<string, GiftRule>();
   for (const g of cfg.gifts) {
     const byProduct = g.productSlug ? slugs.has(g.productSlug) : false;
     const byAmount = g.minSubtotal != null ? total >= g.minSubtotal : false;
-    if (byProduct || byAmount) out.set(g.id, g);
+    const byItems = g.minItems != null ? items >= g.minItems : false;
+    if (byProduct || byAmount || byItems) out.set(g.id, g);
   }
   return [...out.values()];
+}
+
+/** Regalos que suma un pack de `qty` pares en la ficha (solo las reglas por cantidad de pares). */
+export function packGifts(qty: number, cfg: PricingConfig = defaultConfig): GiftRule[] {
+  return cfg.gifts.filter((g) => g.minItems != null && qty >= g.minItems);
+}
+
+// ──────────────────────────────── Packs de la ficha ────────────────────────────────
+
+export type PackPricing = {
+  qty: number;
+  /** % del tramo aplicado, o 0. */
+  pct: number;
+  total: number;
+  /** Precio por par (informativo, redondeado al peso). */
+  unit: number;
+  savings: number;
+  transfer: number;
+  installment: InstallmentPlan | null;
+  totalWithoutTaxes: number;
+  freeShipping: boolean;
+  gifts: GiftRule[];
+};
+
+/** Todo lo que muestra una tarjeta de pack, con las mismas fórmulas que cartTotals (dan igual que el carrito). */
+export function packPricing(price: number, qty: number, cfg: PricingConfig = defaultConfig): PackPricing {
+  const { total, savings } = quantityTotal(price, qty, cfg);
+  return {
+    qty,
+    pct: quantityDiscount(qty, cfg)?.pct ?? 0,
+    total,
+    unit: Math.round(total / qty),
+    savings,
+    transfer: transferPrice(total, cfg),
+    installment: bestInstallment(total, cfg),
+    totalWithoutTaxes: priceWithoutTaxes(total, cfg),
+    freeShipping: total >= cfg.freeShippingThreshold,
+    gifts: packGifts(qty, cfg),
+  };
 }
 
 // ─────────────────────────────── Totales del carrito ───────────────────────────────
