@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Lock, MessageCircle, Share2, ShieldCheck, Truck, Gift, Check } from "lucide-react";
+import { Lock, MessageCircle, Share2, ShieldCheck, Truck, Gift, Check, Flame } from "lucide-react";
 import { config } from "@/data/config";
 import { firstAvailableColor, getComplementary, getProductBySlug, products } from "@/data/products";
 import { reviewsFor, ratingSummary } from "@/data/reviews";
@@ -19,7 +19,7 @@ import { askOnWhatsAppUrl, ComplementaryCarousel, CompareVs, DescriptionImages, 
 import { ReviewList } from "@/components/product/ReviewList";
 import { ShippingCalculator } from "@/components/product/ShippingCalculator";
 import { Breadcrumbs, Container, FaqAccordion, JsonLd } from "@/components/ui/content";
-import { PaymentLogos, RichText, Stars, stripBold } from "@/components/ui/primitives";
+import { PaymentLogos, RatingBar, RichText, stripBold } from "@/components/ui/primitives";
 
 export function generateStaticParams() {
   return products.map((p) => ({ slug: p.slug }));
@@ -55,6 +55,7 @@ export default async function ProductPage({ params }: PageProps<"/productos/[slu
   const reviews = reviewsFor(product.id);
   const summary = ratingSummary(reviews);
   const gift = config.gifts.find((g) => g.productSlug === product.slug);
+  const isModel = product.kind === "model";
   const crumbs = [
     { name: "Inicio", href: "/" },
     situation ? { name: situation.name, href: `/situacion/${situation.slug}` } : { name: product.kind === "accessory" ? "Accesorios" : "Packs y ofertas", href: product.kind === "accessory" ? "/accesorios" : "/ofertas" },
@@ -74,7 +75,18 @@ export default async function ProductPage({ params }: PageProps<"/productos/[slu
             <div className="md:hidden">
               <Breadcrumbs items={crumbs} />
             </div>
-            <ProductGallery product={product} />
+            <div className="space-y-5">
+              <ProductGallery product={product} />
+              {/* Beneficios debajo de la foto */}
+              <ul className="space-y-2 rounded-lg bg-soft p-4 text-[15px]">
+                {product.benefits.map((b) => (
+                  <li key={b} className="flex gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-ship" aria-hidden />
+                    {b}
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             <div className="md:sticky md:top-28 md:self-start">
               <div className="space-y-5">
@@ -87,24 +99,27 @@ export default async function ProductPage({ params }: PageProps<"/productos/[slu
                     <RichText text={product.tagline} />
                   </p>
                   {summary && (
-                    <div className="mt-2">
-                      <Stars value={summary.avg} count={summary.count} href="#resenas" />
+                    <div className="mt-3">
+                      <RatingBar value={summary.avg} count={summary.count} href="#resenas" verified={reviews.every((r) => r.verified)} />
                     </div>
+                  )}
+                  {config.demo.soldToday != null && (
+                    <p className="mt-3 flex items-center gap-2 text-[15px]">
+                      <Flame className="size-5 shrink-0 text-brand" aria-hidden />
+                      <span>
+                        <strong className="text-accent-ink">+{config.demo.soldToday} personas</strong> compraron hoy
+                      </span>
+                    </p>
                   )}
                 </div>
 
-                <PriceBlock price={product.price} compareAtPrice={product.compareAtPrice} variant="full" paymentsSlot={<InstallmentsButton amount={product.price} />} />
+                {/* En los modelos el precio va en cada pack (PackSelector, dentro de la caja de compra). */}
+                {!isModel && (
+                  <PriceBlock price={product.price} compareAtPrice={product.compareAtPrice} variant="full" paymentsSlot={<InstallmentsButton amount={product.price} />} />
+                )}
 
-                <ul className="space-y-1.5 text-[15px]">
-                  {product.benefits.map((b) => (
-                    <li key={b} className="flex gap-2">
-                      <Check className="mt-0.5 size-4 shrink-0 text-ship" aria-hidden />
-                      {b}
-                    </li>
-                  ))}
-                </ul>
 
-                <CampaignInline />
+              
 
                 {gift && (
                   <p className="flex items-center gap-2 rounded-btn bg-black px-3 py-2 text-sm font-bold text-white">

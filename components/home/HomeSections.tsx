@@ -53,7 +53,7 @@ export function PacksBanner() {
         <div>
           <h2 className="font-display text-3xl font-bold uppercase md:text-4xl">Llevá más, pagá menos</h2>
           <p className="mt-2 text-white/85">Mezclá modelos: el descuento se aplica sobre todos los pares de tu bolsa.</p>
-          <ul className="mt-5 grid max-w-lg grid-cols-3 gap-2">
+          <ul className="mt-5 grid max-w-lg gap-2" style={{ gridTemplateColumns: `repeat(${config.quantityDiscounts.length}, minmax(0, 1fr))` }}>
             {config.quantityDiscounts.map((t, i) => (
               <li key={t.minItems} className="rounded-lg bg-white/10 p-3 text-center">
                 <span className="block text-sm">

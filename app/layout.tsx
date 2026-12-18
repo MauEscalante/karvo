@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import { config } from "@/data/config";
+import { TabTitle } from "@/components/layout/TabTitle";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-dvh flex-col bg-white text-ink">
         {/* dataLayer disponible desde el primer evento; GTM se carga recién con el consentimiento. */}
         <script dangerouslySetInnerHTML={{ __html: "window.dataLayer=window.dataLayer||[];" }} />
+        <TabTitle />
         {children}
       </body>
     </html>

@@ -8,6 +8,8 @@
  * Cuando tengas volumen, conviene integrar una app de reseñas (Judge.me, Yotpo, etc.) o
  * cargarlas desde el sistema de pedidos para marcar la compra verificada.
  */
+import { config } from "@/data/config";
+import { demoReviews } from "@/data/demo-reviews";
 import type { SituationSlug } from "@/lib/types";
 
 export type Review = {
@@ -26,9 +28,11 @@ export type Review = {
   /** Para el muro de UGC de la home (con permiso explícito del cliente). */
   featuredInUgc?: boolean;
   reply?: string;
+  /** Reseña de demostración (data/demo-reviews.ts): nunca va al JSON-LD. */
+  demo?: boolean;
 };
 
-export const reviews: Review[] = [
+const realReviews: Review[] = [
   // REEMPLAZAR CON RESEÑAS REALES. Formato de ejemplo (NO descomentar con datos inventados):
   // {
   //   id: "r1",
@@ -41,6 +45,9 @@ export const reviews: Review[] = [
   //   verified: true,
   // },
 ];
+
+/** Reales + (si config.demo.reviews está activo) las de demostración del trabajo universitario. */
+export const reviews: Review[] = [...realReviews, ...(config.demo.reviews ? demoReviews : [])];
 
 export function reviewsFor(productId: string): Review[] {
   return reviews.filter((r) => r.productId === productId);

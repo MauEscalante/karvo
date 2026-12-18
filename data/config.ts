@@ -28,9 +28,20 @@ export type GiftRule = {
   productSlug?: string;
   /** Regalo al superar este total (después del descuento por cantidad). */
   minSubtotal?: number;
+  /** Regalo al llevar al menos esta cantidad de pares de tapones (modelos) en total. */
+  minItems?: number;
   label: string;
   /** Producto que se entrega de regalo (para mostrar la miniatura). */
   giftProductId?: string;
+};
+
+export type PackOptions = {
+  /** Packs que se ofrecen en la ficha de los modelos (cantidad de pares). El descuento sale de quantityDiscounts. */
+  sizes: number[];
+  /** Pack con la etiqueta "MÁS ELEGIDO". Tiene que ser el que REALMENTE más se vende; null = sin etiqueta. */
+  bestSellerSize: number | null;
+  /** Las tarjetas muestran cuotas solo desde este tamaño de pack (cantidad de pares). */
+  installmentsFromSize: number;
 };
 
 export type Campaign = {
@@ -53,6 +64,7 @@ export type StoreConfig = {
   freeShippingThreshold: number;
   installments: InstallmentPlanConfig[];
   quantityDiscounts: QuantityTier[];
+  packs: PackOptions;
   gifts: GiftRule[];
   warrantyDays: number;
   /** El aviso "Quedan N" aparece solo con stock real menor o igual a esto. */
@@ -74,6 +86,12 @@ export type StoreConfig = {
   media: {
     /** true mientras no estén las fotos reales en /public/products. Ver public/products/README.md */
     usePlaceholders: boolean;
+  };
+  demo: {
+    /** Reseñas de demostración (data/demo-reviews.ts) para el trabajo universitario. Apagar antes de publicar de verdad. */
+    reviews: boolean;
+    /** "+N personas compraron hoy" de demostración. null = no se muestra. En producción debe salir de los pedidos reales del día. */
+    soldToday: number | null;
   };
   contact: {
     whatsapp: string;
@@ -115,15 +133,27 @@ export const config: StoreConfig = {
   // Aplican sobre la cantidad total de PARES de tapones (modelos) en el carrito.
   // No aplican a accesorios ni a packs (los packs ya tienen su precio propio).
   quantityDiscounts: [
-    { minItems: 2, pct: 10, label: "LLEVÁ 2: 10% OFF" },
-    { minItems: 3, pct: 15, label: "LLEVÁ 3: 15% OFF" },
-    { minItems: 4, pct: 20, label: "LLEVÁ 4+: 20% OFF" },
+    { minItems: 2, pct: 5, label: "LLEVÁ 2: 5% OFF" },
+    { minItems: 4, pct: 10, label: "LLEVÁ 4+: 10% OFF" },
   ],
+
+  packs: {
+    sizes: [1, 2, 4],
+    bestSellerSize: 4,
+    installmentsFromSize: 2,
+  },
 
   gifts: [
     {
       id: "almohadillas-sleep",
       productSlug: "karvo-sleep",
+      label: "+1 SET DE ALMOHADILLAS DE REGALO",
+      giftProductId: "almohadillas",
+    },
+    // Packs de 2 y 4 pares (ficha de los modelos): 1 set de almohadillas de regalo.
+    {
+      id: "almohadillas-pack",
+      minItems: 2,
       label: "+1 SET DE ALMOHADILLAS DE REGALO",
       giftProductId: "almohadillas",
     },
@@ -142,7 +172,7 @@ export const config: StoreConfig = {
     // inscripta en el evento oficial y en sus fechas.
     name: "FIN DE AÑO",
     endsAt: "2026-12-31T23:59:59-03:00",
-    headline: "Hasta 20% OFF + 3 cuotas sin interés",
+    headline: "Hasta 10% OFF + 3 cuotas sin interés",
     badgeImage: "/campaign/badge.svg",
   },
 
@@ -162,6 +192,12 @@ export const config: StoreConfig = {
 
   media: {
     usePlaceholders: true,
+  },
+
+  // ⚠️ Solo para la demo de la facultad: NO son reseñas reales. false antes de publicar la tienda.
+  demo: {
+    reviews: true,
+    soldToday: 30,
   },
 
   contact: {

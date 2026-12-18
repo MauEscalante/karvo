@@ -10,6 +10,7 @@ import {
   installmentAmount,
   installmentPlans,
   nextQuantityTier,
+  packPricing,
   priceWithoutTaxes,
   quantityDiscount,
   quantityTotal,
@@ -240,14 +241,57 @@ describe("cartTotals", () => {
   });
 });
 
+describe("regalo por cantidad de pares", () => {
+  const cfgItems: PricingConfig = { ...cfg, gifts: [{ id: "g-pack", minItems: 2, label: "+1 SET DE ALMOHADILLAS DE REGALO" }] };
+  it("aplica desde N pares de modelos (mezclados)", () => {
+    expect(applicableGifts([{ product: focus, qty: 1 }], 26990, cfgItems)).toEqual([]);
+    expect(applicableGifts([{ product: focus, qty: 1 }, { product: sleep, qty: 1 }], 51980, cfgItems).map((g) => g.id)).toEqual(["g-pack"]);
+  });
+  it("los accesorios y packs no cuentan como pares", () => {
+    expect(applicableGifts([{ product: focus, qty: 1 }, { product: tips, qty: 3 }, { product: pack, qty: 1 }], 0, cfgItems)).toEqual([]);
+  });
+});
+
+describe("packPricing (tarjetas de la ficha)", () => {
+  const cfgPack: PricingConfig = {
+    ...cfg,
+    quantityDiscounts: [
+      { minItems: 2, pct: 5, label: "LLEVÁ 2: 5% OFF" },
+      { minItems: 4, pct: 10, label: "LLEVÁ 4+: 10% OFF" },
+    ],
+    gifts: [{ id: "g-pack", minItems: 2, label: "+1 SET" }],
+  };
+  it("1 / 2 / 4 pares: precio por par, total y regalo", () => {
+    const [one, two, four] = [1, 2, 4].map((n) => packPricing(24990, n, cfgPack));
+    expect([one.unit, two.unit, four.unit]).toEqual([24990, 23741, 22491]);
+    expect([one.total, two.total, four.total]).toEqual([24990, 47481, 89964]);
+    expect([one.pct, two.pct, four.pct]).toEqual([0, 5, 10]);
+    expect([one.gifts.length, two.gifts.length, four.gifts.length]).toEqual([0, 1, 1]);
+    expect([one.freeShipping, two.freeShipping, four.freeShipping]).toEqual([false, true, true]);
+    expect(four.installment?.cuotas).toBe(6);
+  });
+  it("da el mismo total que el carrito con los mismos pares", () => {
+    for (const n of [1, 2, 3, 4, 5]) {
+      const p = packPricing(24990, n, cfgPack);
+      const c = cartTotals([{ product: sleep, qty: n }], cfgPack);
+      expect(p.total).toBe(c.total);
+      expect(p.transfer).toBe(c.transferTotal);
+    }
+  });
+});
+
 describe("config real de la tienda", () => {
+  it("los packs de la ficha existen y el 'más elegido' es uno de ellos", () => {
+    expect(config.packs.sizes[0]).toBe(1);
+    if (config.packs.bestSellerSize != null) expect(config.packs.sizes).toContain(config.packs.bestSellerSize);
+  });
   it("los tramos y cuotas anunciados coinciden con la config", () => {
-    expect(config.quantityDiscounts.map((t) => t.pct)).toEqual([10, 15, 20]);
+    expect(config.quantityDiscounts.map((t) => t.pct)).toEqual([5, 10]);
     expect(config.installments[0].cuotas).toBe(3);
     expect(config.announcementMessages).toContain("3 CUOTAS SIN INTERÉS");
     expect(config.announcementMessages).toContain(`${config.transferDiscountPct}% OFF CON TRANSFERENCIA`);
   });
-  it("la campaña promete 'hasta 20% OFF' y el tramo máximo es 20 %", () => {
+  it("la campaña promete 'hasta X% OFF' y X es el tramo máximo", () => {
     const max = Math.max(...config.quantityDiscounts.map((t) => t.pct));
     expect(config.campaign.headline).toContain(`${max}% OFF`);
   });

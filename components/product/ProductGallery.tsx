@@ -53,12 +53,12 @@ export function ProductGallery({ product }: { product: Product }) {
         {badges}
         <div ref={rowRef} onScroll={onScroll} className="snap-row flex overflow-x-auto" aria-label="Fotos del producto" role="region">
           {images.map((img, i) => (
-            <div key={img.src} className="relative aspect-square w-full shrink-0" style={{ backgroundColor: i === 0 ? bg : "#F3F1EE" }}>
+            <div key={img.src} className="relative aspect-[5/4] w-full shrink-0" style={{ backgroundColor: i === 0 ? bg : "#F3F1EE" }}>
               <ProductImg src={img.src} alt={img.alt} fill fetchPriority={i === 0 ? "high" : undefined} sizes="100vw" className="object-cover" />
             </div>
           ))}
           {product.video && (
-            <div className="relative aspect-square w-full shrink-0 bg-black">
+            <div className="relative aspect-[5/4] w-full shrink-0 bg-black">
               <video src={product.video.src} poster={product.video.poster} preload="none" muted playsInline controls className="size-full object-cover" />
             </div>
           )}
@@ -96,7 +96,7 @@ export function ProductGallery({ product }: { product: Product }) {
           <button
             type="button"
             onClick={() => setLightbox(true)}
-            className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-lg"
+            className="group relative block aspect-[5/4] w-full cursor-zoom-in overflow-hidden rounded-lg"
             style={{ backgroundColor: idx === 0 ? bg : "#F3F1EE" }}
             aria-label="Ampliar foto"
           >
@@ -106,7 +106,7 @@ export function ProductGallery({ product }: { product: Product }) {
             </span>
           </button>
           {product.video && (
-            <video src={product.video.src} poster={product.video.poster} preload="none" muted playsInline controls className="mt-3 aspect-square w-full rounded-lg bg-black object-cover" />
+            <video src={product.video.src} poster={product.video.poster} preload="none" muted playsInline controls className="mt-3 aspect-[5/4] w-full rounded-lg bg-black object-cover" />
           )}
         </div>
       </div>

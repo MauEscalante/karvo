@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { Star } from "lucide-react";
 import { isUnoptimized } from "@/lib/media";
 import { rating as fmtRating, thousands } from "@/lib/format";
+import { paymentIcon } from "./PaymentIcons";
 
 /** next/image que deja pasar los placeholders SVG sin optimizar. */
 export function ProductImg({ src, alt, ...rest }: Omit<ImageProps, "src"> & { src: string }) {
@@ -94,6 +95,46 @@ export function Stars({ value, count, size = 14, href }: { value?: number; count
   );
 }
 
+/** Adjetivo para el promedio (no exagera: por debajo de 4 no dice nada). */
+function ratingWord(avg: number): string | null {
+  if (avg >= 4.7) return "Excelente";
+  if (avg >= 4.3) return "Muy bueno";
+  if (avg >= 4) return "Bueno";
+  return null;
+}
+
+/** Barra de reseñas de la ficha: ★★★★★ Excelente 4,8 | 1.336 reseñas verificadas. Solo con reseñas reales. */
+export function RatingBar({ value, count, href, verified }: { value?: number; count?: number; href?: string; verified?: boolean }) {
+  if (!value || !count) return null;
+  const word = ratingWord(value);
+  const content = (
+    <>
+      <span className="inline-flex gap-0.5" aria-hidden>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <Star key={i} width={18} height={18} className={i <= Math.round(value) ? "fill-ship text-ship" : "text-black/25"} />
+        ))}
+      </span>
+      <span>
+        <strong>
+          {word ? `${word} ` : ""}
+          {fmtRating(value)}
+        </strong>{" "}
+        | {thousands(count)} {count === 1 ? "reseña" : "reseñas"}
+        {verified ? (count === 1 ? " verificada" : " verificadas") : ""}
+      </span>
+      <span className="sr-only">({fmtRating(value)} de 5 estrellas)</span>
+    </>
+  );
+  const cls = "flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-lg bg-soft px-4 py-2.5 text-[15px]";
+  return href ? (
+    <a href={href} className={clsx(cls, "hover:underline")}>
+      {content}
+    </a>
+  ) : (
+    <div className={cls}>{content}</div>
+  );
+}
+
 export function SectionTitle({ eyebrow, title, subtitle, className, id }: { eyebrow?: string; title: string; subtitle?: string; className?: string; id?: string }) {
   return (
     <div className={clsx("mb-5 md:mb-7", className)}>
@@ -106,16 +147,24 @@ export function SectionTitle({ eyebrow, title, subtitle, className, id }: { eyeb
   );
 }
 
-/** Chips de medios de pago / envío. Reemplazar por los logos oficiales en /public/payments. */
-export function PaymentLogos({ items, className }: { items?: string[]; className?: string }) {
+/** Chips de medios de pago (con su logo) o de envío (texto, si no hay logo). */
+export function PaymentLogos({ items, className, label = "Medios de pago" }: { items?: string[]; className?: string; label?: string }) {
   const list = items ?? ["Mercado Pago", "Visa", "Mastercard", "American Express", "Naranja X", "Transferencia", "Rapipago", "Pago Fácil"];
   return (
-    <ul className={clsx("flex flex-wrap gap-1.5", className)} aria-label="Medios de pago">
-      {list.map((m) => (
-        <li key={m} className="rounded border border-line bg-white px-2 py-1 text-[11px] font-semibold text-black">
-          {m}
-        </li>
-      ))}
+    <ul className={clsx("flex flex-wrap gap-1.5", className)} aria-label={label}>
+      {list.map((m) => {
+        const icon = paymentIcon(m);
+        return icon ? (
+          <li key={m} title={m} className="grid h-8 min-w-12 place-items-center rounded-md border border-line bg-white px-2 shadow-xs">
+            {icon}
+            <span className="sr-only">{m}</span>
+          </li>
+        ) : (
+          <li key={m} className="grid h-8 place-items-center rounded-md border border-line bg-white px-2 text-[11px] font-semibold text-black">
+            {m}
+          </li>
+        );
+      })}
     </ul>
   );
 }

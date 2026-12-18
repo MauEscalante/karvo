@@ -37,7 +37,7 @@ export function QuantityTierBar({ eligibleCount, tier, nextTier }: { eligibleCou
   const tiers = config.quantityDiscounts;
   return (
     <div className="rounded-lg border border-line p-3">
-      <ol className="grid grid-cols-3 gap-1.5" aria-label="Descuentos por cantidad">
+      <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))` }} aria-label="Descuentos por cantidad">
         {tiers.map((t, i) => {
           const isLast = i === tiers.length - 1;
           const active = tier?.minItems === t.minItems;
